@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Creates the live session user and prepares the home directory. Runs before
+# SDDM so autologin always finds a real account. Everything is idempotent: the
+# service can be restarted without breaking the session.
+
+set -Eeuo pipefail
+
+LIVE_USER="polar"
+
+if id -u "$LIVE_USER" >/dev/null 2>&1; then
+    exit 0
+fi
+
+useradd -m -G wheel,audio,video,storage,optical,uucp,input,power \
+    -s /bin/bash -c "Polar Bear Live" "$LIVE_USER"
+
+printf '%s:%s\n' "$LIVE_USER" "$LIVE_USER" | chpasswd
+
+# Apply the packaged user defaults.
+if [[ -d /etc/skel ]]; then
+    cp -a /etc/skel/. "/home/${LIVE_USER}/"
+fi
+chown -R "${LIVE_USER}:${LIVE_USER}" "/home/${LIVE_USER}"
+
+# The live session is explicitly passwordless for sudo. The installed system
+# never inherits this file: polarbear-install removes it from the target.
+install -d -m755 /etc/sudoers.d
+printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$LIVE_USER" >/etc/sudoers.d/10-polar
+chmod 440 /etc/sudoers.d/10-polar
+
+# A face for SDDM and AccountsService.
+if [[ -r /usr/share/sddm/themes/polarbear/faces/.face.icon ]]; then
+    install -d -m755 /var/lib/AccountsService/icons /var/lib/AccountsService/users
+    install -m644 /usr/share/sddm/themes/polarbear/faces/.face.icon \
+        "/var/lib/AccountsService/icons/${LIVE_USER}"
+    printf '[User]\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' \
+        "$LIVE_USER" >"/var/lib/AccountsService/users/${LIVE_USER}"
+fi
+
+# Plasma 6.8 ships its own login manager. Polar Bear OS uses SDDM; make that
+# decision explicit before the display manager starts.
+systemctl mask --now plasmalogin.service >/dev/null 2>&1 || true
+
+# Refresh caches that the live overlay may have invalidated.
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q /usr/share/icons/PolarBear >/dev/null 2>&1 || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+fi
+
+exit 0

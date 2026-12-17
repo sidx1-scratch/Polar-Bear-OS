@@ -1,0 +1,8 @@
+[General]
+Autolock=true
+LockOnStartup=false
+Timeout=900
+
+[Daemon]
+Autolock=true
+Timeout=900

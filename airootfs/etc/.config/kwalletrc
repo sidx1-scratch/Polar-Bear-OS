@@ -1,0 +1,8 @@
+[General]
+Enabled=true
+First Use=false
+
+[Wallet]
+Enabled=true
+Launch Manager=true
+Close When Idle=false

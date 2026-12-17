@@ -1,0 +1,5 @@
+[General]
+only basic indexing=true
+exclude filters=*.iso,*.img,*.vdi,*.vmdk,node_modules,.git,build,dist
+exclude folders[$e]=$HOME/.cache/,$HOME/.local/share/Trash/,$HOME/Downloads/
+index hidden folders=false

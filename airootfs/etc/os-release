@@ -1,0 +1,16 @@
+NAME="Polar Bear OS"
+PRETTY_NAME="Polar Bear OS 1.0 (Aurora)"
+ID=polarbear
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;77;163;255"
+HOME_URL="https://polarbear.os/"
+DOCUMENTATION_URL="https://polarbear.os/docs"
+SUPPORT_URL="https://polarbear.os/support"
+BUG_REPORT_URL="https://polarbear.os/issues"
+PRIVACY_POLICY_URL="https://polarbear.os/privacy"
+LOGO=polarbear
+VERSION_ID=1.0
+VERSION_CODENAME=aurora
+IMAGE_ID=polarbear
+IMAGE_VERSION=2026.12.14
