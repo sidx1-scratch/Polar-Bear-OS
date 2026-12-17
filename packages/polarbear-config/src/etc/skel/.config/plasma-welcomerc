@@ -1,0 +1,5 @@
+[General]
+# Polar Bear OS has its own welcome window, so Plasma's first-run Welcome
+# Center stays out of the way. Increase this value after a Plasma feature
+# release if you want to see the stock tour again.
+LastSeenVersion=6.8.4

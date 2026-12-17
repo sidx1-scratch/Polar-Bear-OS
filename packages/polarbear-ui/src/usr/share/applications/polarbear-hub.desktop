@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Polar Hub
+GenericName=System Overview
+Comment=Health, updates and quick actions in one calm view
+Exec=polarbear-ui -m hub
+Icon=polarbear
+Terminal=false
+Categories=System;Utility;
+Keywords=hub;health;updates;system;
+StartupNotify=false
+StartupWMClass=polarbear-ui

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Apply the Polar Bear OS identity files. This is deliberately a script rather
+# than a pile of package-owned /etc files, because /etc/os-release and
+# /etc/issue belong to the base filesystem on Arch.
+set -Eeuo pipefail
+
+if [[ ${EUID} -ne 0 ]]; then
+    exec sudo "$0" "$@"
+fi
+
+src=/usr/share/polarbear
+
+install -d -m755 /etc/polarbear
+if [[ -r "$src/os-release" ]]; then
+    rm -f /etc/os-release
+    install -m644 "$src/os-release" /etc/os-release
+fi
+if [[ -r "$src/lsb-release" ]]; then
+    install -m644 "$src/lsb-release" /etc/lsb-release
+fi
+if [[ -r "$src/issue" ]]; then
+    install -m644 "$src/issue" /etc/issue
+fi
+if [[ -r "$src/motd" ]]; then
+    install -m644 "$src/motd" /etc/motd
+fi
+
+cat >/etc/polarbear/version <<'EOF'
+1.0.0
+Aurora
+EOF
+chmod 644 /etc/polarbear/version
+
+# /etc/issue is owned by filesystem; keep the parent directory metadata sane.
+chmod 644 /etc/issue 2>/dev/null || true
+
+exit 0

@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = plymouth
+Target = polarbear-branding
+
+[Action]
+Description = Selecting the Polar Bear boot theme...
+When = PostTransaction
+Exec = /usr/bin/polarbear-plymouth-setup

@@ -1,0 +1,48 @@
+{
+  "policies": {
+    "Homepage": {
+      "URL": "file:///usr/share/polarbear/startpage/index.html",
+      "StartPage": "homepage",
+      "Locked": false
+    },
+    "NewTabPage": true,
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DisableFirefoxAccounts": true,
+    "DontCheckDefaultBrowser": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "NoDefaultBookmarks": false,
+    "Preferences": {
+      "browser.startup.homepage": "file:///usr/share/polarbear/startpage/index.html",
+      "browser.startup.page": 1,
+      "browser.newtabpage.enabled": true,
+      "browser.newtabpage.activity-stream.showSponsored": false,
+      "browser.newtabpage.activity-stream.showSponsoredTopSites": false,
+      "browser.newtabpage.activity-stream.feeds.topsites": false,
+      "browser.tabs.firefox-view": false,
+      "browser.uidensity": 1,
+      "browser.compactmode.show": true,
+      "browser.tabs.warnOnClose": false,
+      "browser.tabs.warnOnCloseOtherTabs": false,
+      "privacy.trackingprotection.enabled": true,
+      "privacy.trackingprotection.socialtracking.enabled": true,
+      "dom.security.https_only_mode": true,
+      "dom.security.https_only_mode_send_http_background_request": false,
+      "extensions.pocket.enabled": false,
+      "identity.fxaccounts.enabled": false,
+      "toolkit.telemetry.enabled": false,
+      "toolkit.telemetry.unified": false,
+      "datareporting.healthreport.uploadEnabled": false,
+      "datareporting.policy.dataSubmissionEnabled": false,
+      "app.shield.optoutstudies.enabled": false,
+      "browser.urlbar.suggest.quicksuggest.sponsored": false,
+      "browser.urlbar.suggest.quicksuggest.nonsponsored": false
+    },
+    "SearchEngines": {
+      "Default": "DuckDuckGo",
+      "PreventInstalls": false
+    }
+  }
+}

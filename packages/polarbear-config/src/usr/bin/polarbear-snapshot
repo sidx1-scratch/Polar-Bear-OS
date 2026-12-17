@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Snapshot management for btrfs systems. Uses snapper so the snapshots are
+# visible to other tools and can be cleaned up by its timeline policy.
+set -Eeuo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: polarbear-snapshot <command> [arguments]
+
+Commands:
+  create [description]   Create a manual root snapshot
+  list                   List root snapshots
+  delete <number>        Delete a snapshot
+  rollback <number>      Roll the root subvolume back (reboot afterwards)
+  config                 Create or repair the snapper root configuration
+  status                 Show snapshot storage usage
+
+Snapshots are created with snapper's "root" configuration. On systems
+without btrfs, this command explains the alternative instead of pretending.
+EOF
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+as_root() {
+    if [[ ${EUID} -eq 0 ]]; then "$@"; else sudo "$@"; fi
+}
+
+if [[ "$(findmnt -no FSTYPE / 2>/dev/null || true)" != btrfs ]]; then
+    echo "This system's root filesystem is not btrfs, so snapper cannot snapshot it." >&2
+    echo "Polar Bear OS uses btrfs snapshots by default, but ext4 installations are supported." >&2
+    exit 1
+fi
+have snapper || { echo "snapper is not installed. Install it with: sudo pacman -S snapper" >&2; exit 1; }
+
+ensure_config() {
+    if ! grep -qx root <<<"$(snapper list-configs 2>/dev/null | awk 'NR>2 {print $1}')"; then
+        echo "==> Creating snapper configuration for /"
+        as_root snapper -c root create-config /
+        as_root snapper -c root set-config \
+            TIMELINE_CREATE=yes \
+            TIMELINE_CLEANUP=yes \
+            TIMELINE_LIMIT_HOURLY=5 \
+            TIMELINE_LIMIT_DAILY=7 \
+            TIMELINE_LIMIT_WEEKLY=4 \
+            TIMELINE_LIMIT_MONTHLY=6 \
+            TIMELINE_LIMIT_YEARLY=0 \
+            NUMBER_CLEANUP=yes \
+            NUMBER_LIMIT=25 \
+            NUMBER_LIMIT_IMPORTANT=10
+    fi
+}
+
+case "${1:-list}" in
+    create)
+        shift || true
+        description="${*:-manual snapshot}"
+        ensure_config
+        as_root snapper -c root create \
+            --description "$description" \
+            --userdata "polarbear=1" \
+            --cleanup-algorithm number
+        echo "Snapshot created: $description"
+        ;;
+    list|ls)
+        ensure_config
+        snapper -c root list
+        ;;
+    delete|rm)
+        [[ $# -ge 2 ]] || { echo "Usage: polarbear-snapshot delete <number>" >&2; exit 1; }
+        as_root snapper -c root delete "$2"
+        echo "Deleted snapshot $2."
+        ;;
+    rollback|undo)
+        [[ $# -ge 2 ]] || { echo "Usage: polarbear-snapshot rollback <number>" >&2; exit 1; }
+        echo "Rolling back changes between snapshot $2 and now."
+        echo "Your home directory and files created after the snapshot are kept."
+        read -r -p "Continue? [y/N] " answer
+        [[ "$answer" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
+        as_root snapper rollback "$2"
+        echo "Rollback staged. Reboot to use the restored root subvolume."
+        ;;
+    config)
+        ensure_config
+        snapper -c root get-config
+        ;;
+    status)
+        ensure_config
+        snapper -c root list
+        echo
+        btrfs filesystem usage /
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        echo "Unknown snapshot command: $1" >&2
+        usage >&2
+        exit 1
+        ;;
+esac

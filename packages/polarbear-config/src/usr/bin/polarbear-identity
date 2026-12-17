@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Identity, distilled. Uses fastfetch when available and falls back to a
+# dependency-free report on minimal systems.
+set -u
+
+FASTFETCH_CONFIG="/usr/share/polarbear/fastfetch/config.jsonc"
+
+if command -v fastfetch >/dev/null 2>&1 && [[ -r "$FASTFETCH_CONFIG" ]]; then
+    exec fastfetch --config "$FASTFETCH_CONFIG" "$@"
+fi
+
+# ── fallback ────────────────────────────────────────────────────────────────
+if [[ -t 1 ]]; then
+    BLUE=$'\033[38;2;143;194;255m'
+    DIM=$'\033[2m'
+    B=$'\033[1m'
+    R=$'\033[0m'
+else
+    BLUE='' DIM='' B='' R=''
+fi
+
+# shellcheck disable=SC1091
+source /etc/os-release 2>/dev/null || true
+host=$(hostnamectl --static 2>/dev/null || cat /etc/hostname 2>/dev/null || echo unknown)
+kernel=$(uname -r)
+uptime_text=$(uptime -p 2>/dev/null | sed 's/^up //' || echo unknown)
+cpu=$(awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || echo unknown)
+mem_total=$(awk '/MemTotal/ {printf "%.1f GiB", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo unknown)
+mem_avail=$(awk '/MemAvailable/ {printf "%.1f GiB", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo unknown)
+disk=$(df -h / | awk 'NR==2 {print $4 " free of " $2}')
+packages=$(pacman -Qqe 2>/dev/null | wc -l)
+session=${XDG_SESSION_TYPE:-tty}
+desktop=${XDG_CURRENT_DESKTOP:-none}
+
+cat <<EOF
+
+${BLUE}        ▄▄▄▄▄▄▄
+     ▄█████████▄
+    ███▀     ▀███       ${B}${PRETTY_NAME:-Polar Bear OS}${R}
+   ███  ●   ●  ███      ${DIM}${host}${R}
+   ███    ▄    ███
+    ███▄  ▀  ▄███       ${DIM}Kernel${R}     ${kernel}
+      ▀███████▀         ${DIM}Uptime${R}     ${uptime_text}
+                        ${DIM}CPU${R}        ${cpu}
+                        ${DIM}Memory${R}     ${mem_avail} available of ${mem_total}
+                        ${DIM}Disk${R}       ${disk}
+                        ${DIM}Packages${R}   ${packages}
+                        ${DIM}Session${R}    ${session} / ${desktop}
+${BLUE}────────────────────────────────────────────────────────────${R}
+EOF

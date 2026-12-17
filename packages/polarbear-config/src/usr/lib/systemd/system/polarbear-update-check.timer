@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Polar Bear OS update check
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=2h
+Persistent=true
+Unit=polarbear-update-check.service
+
+[Install]
+WantedBy=timers.target

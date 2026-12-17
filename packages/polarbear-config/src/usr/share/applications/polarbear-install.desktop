@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Install Polar Bear OS
+GenericName=Guided Installer
+Comment=Install Polar Bear OS on this computer
+Exec=polarbear-install
+Icon=polarbear
+Terminal=true
+Categories=System;
+Keywords=install;setup;
+NoDisplay=true
+StartupNotify=false

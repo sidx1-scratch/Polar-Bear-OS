@@ -1,0 +1,628 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# polarbear-install — guided installer for Polar Bear OS.
+#
+# The installer is deliberately a text interface: partitioning is serious work
+# and a terminal can show the whole plan at once. It erases the selected disk,
+# installs Arch and the Polar Bear packages, writes the boot loader and then
+# gets out of the way.
+
+set -u
+
+VERSION="1.0.0"
+CODENAME="Aurora"
+BACKTITLE="Polar Bear OS ${VERSION} (${CODENAME})"
+LOG="/var/log/polarbear/install.log"
+MOUNT="/mnt"
+PACKAGE_FILE="/usr/lib/polarbear/installer/packages.x86_64"
+REPO_DIR="/usr/share/polarbear/repo"
+TARGET_REPO="/var/cache/polarbear/repo"
+
+# ── small output helpers ────────────────────────────────────────────────────
+
+say() {
+    printf '%s  %s\n' "$(date '+%H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true
+}
+
+run() {
+    say "RUN: $*"
+    "$@" >>"$LOG" 2>&1
+}
+
+fail() {
+    trap - ERR
+    say "FAILED: $*"
+    if [[ -t 1 ]]; then
+        dialog --backtitle "$BACKTITLE" --title "Installation failed" \
+            --msgbox "$*\n\nThe installer has stopped. The log is at ${LOG}.\n\n\
+Your disks may be partially written. Do not reboot into the target system\n\
+until you have read the log." 0 0 || true
+    else
+        printf 'Installation failed: %s\nLog: %s\n' "$*" "$LOG" >&2
+    fi
+    exit 1
+}
+
+trap 'fail "unexpected error on line $LINENO"' ERR
+
+# ── dialog wrappers ────────────────────────────────────────────────────────
+
+msg() {
+    dialog --backtitle "$BACKTITLE" --title "$1" --msgbox "$2" 0 0
+}
+
+yesno() {
+    dialog --backtitle "$BACKTITLE" --title "$1" --yesno "$2" 0 0
+}
+
+input() {
+    # input <title> <prompt> <default>
+    dialog --backtitle "$BACKTITLE" --title "$1" --inputbox "$2" 0 0 "$3" \
+        3>&1 1>&2 2>&3
+}
+
+password() {
+    dialog --backtitle "$BACKTITLE" --title "$1" --passwordbox "$2" 0 0 \
+        3>&1 1>&2 2>&3
+}
+
+menu() {
+    # menu <title> <prompt> <default> <tag> <item> [tag item ...]
+    local title="$1" prompt="$2" default="$3"
+    shift 3
+    dialog --backtitle "$BACKTITLE" --title "$title" --default-item "$default" \
+        --menu "$prompt" 22 78 14 "$@" 3>&1 1>&2 2>&3
+}
+
+# ── preflight ──────────────────────────────────────────────────────────────
+
+if [[ ${EUID} -ne 0 ]]; then
+    exec sudo -- "$0" "$@"
+fi
+
+for tool in dialog pacstrap arch-chroot sgdisk mkfs.fat mkfs.ext4 mkfs.btrfs \
+            blkid lsblk wipefs partprobe udevadm cryptsetup; do
+    command -v "$tool" >/dev/null 2>&1 \
+        || { echo "polarbear-install: missing required tool: $tool" >&2; exit 1; }
+done
+
+if [[ ! -r "$PACKAGE_FILE" ]]; then
+    echo "polarbear-install: missing package list at $PACKAGE_FILE" >&2
+    exit 1
+fi
+
+install -d -m755 /var/log/polarbear
+: >"$LOG"
+chmod 600 "$LOG"
+say "Polar Bear OS installer ${VERSION} (${CODENAME})"
+
+if [[ -d /sys/firmware/efi ]]; then
+    UEFI=1
+    FIRMWARE="UEFI"
+else
+    UEFI=0
+    FIRMWARE="BIOS (legacy)"
+fi
+
+if ! ping -c 1 -W 3 archlinux.org >/dev/null 2>&1; then
+    if ! yesno "Network required" \
+        "No internet connection was detected.\n\n\
+The installer needs the Arch repositories to install the base system.\n\
+Connect to Wi-Fi with the Plasma applet or 'nmtui', then run the installer again."; then
+        exit 0
+    fi
+fi
+
+if ! yesno "Welcome" \
+    "This will install Polar Bear OS ${VERSION} (${CODENAME}) on this computer.\n\n\
+Firmware: ${FIRMWARE}\n\
+The installer asks a few questions, shows a summary, and only then writes to\n\
+the disk. The selected disk will be erased.\n\n\
+Back up anything you cannot lose before continuing.\n\n\
+Continue?"; then
+    exit 0
+fi
+
+# ── disk selection ─────────────────────────────────────────────────────────
+
+mapfile -t DISK_LINES < <(lsblk -dpno NAME,SIZE,MODEL | grep -vE '^/(dev/)?(loop|ram|zram|sr)' || true)
+if [[ ${#DISK_LINES[@]} -eq 0 ]]; then
+    fail "No installable disks were found."
+fi
+
+menu_args=()
+for line in "${DISK_LINES[@]}"; do
+    name=$(awk '{print $1}' <<<"$line")
+    rest=$(awk '{ $1=""; sub(/^ /,""); print }' <<<"$line")
+    menu_args+=("$name" "$rest")
+done
+
+DISK=$(menu "Select a disk" \
+    "Choose the disk that will hold Polar Bear OS.\n\n\
+Every partition on this disk will be deleted." \
+    "${DISK_LINES[0]%% *}" "${menu_args[@]}") || exit 0
+
+if [[ -z "${DISK:-}" || ! -b "$DISK" ]]; then
+    fail "Invalid disk selection."
+fi
+
+if [[ -n "$(lsblk -no MOUNTPOINT "$DISK" | awk 'NF')" ]]; then
+    fail "$DISK has mounted partitions. Unmount them before installing."
+fi
+
+DISK_SIZE=$(lsblk -dno SIZE "$DISK")
+if ! yesno "Erase ${DISK}?" \
+    "The following disk will be erased completely:\n\n\
+    ${DISK}  (${DISK_SIZE})\n\n\
+There is no undo. Type the installer's next confirmation carefully.\n\n\
+Erase this disk?"; then
+    exit 0
+fi
+
+CONFIRM=$(input "Final confirmation" \
+    "Type ERASE (in capitals) to confirm that ${DISK} may be erased." "ERASE") || exit 0
+if [[ "$CONFIRM" != "ERASE" ]]; then
+    msg "Cancelled" "The confirmation did not match. Nothing was changed."
+    exit 0
+fi
+
+# ── filesystem and encryption ──────────────────────────────────────────────
+
+FSTYPE=$(menu "Root filesystem" \
+    "Choose the filesystem for the root partition.\n\n\
+btrfs supports snapshots and compression and is the recommended choice.\n\
+ext4 is simpler and familiar." \
+    "btrfs" \
+    "btrfs" "Snapshots, compression, recommended" \
+    "ext4"  "Simple, mature, no snapshots") || exit 0
+
+LUKS=0
+if yesno "Disk encryption" \
+    "Encrypt the root partition with LUKS2?\n\n\
+You will be asked for a passphrase at every boot. There is no recovery key\n\
+unless you create one yourself. Losing the passphrase means losing the data."; then
+    LUKS=1
+    while :; do
+        LUKS_PASS=$(password "Encryption passphrase" \
+            "Choose a passphrase for full-disk encryption.\n\n\
+Use at least 8 characters. A long sentence is stronger than a short password.") || exit 0
+        [[ ${#LUKS_PASS} -ge 8 ]] || { msg "Too short" "Use at least 8 characters."; continue; }
+        LUKS_PASS2=$(password "Repeat passphrase" "Repeat the encryption passphrase.") || exit 0
+        [[ "$LUKS_PASS" == "$LUKS_PASS2" ]] && break
+        msg "Passwords differ" "The passphrases did not match. Try again."
+    done
+fi
+
+# ── boot loader ────────────────────────────────────────────────────────────
+
+if (( UEFI )); then
+    BOOTLOADER=$(menu "Boot loader" \
+        "Choose the boot loader.\n\n\
+systemd-boot is small, fast and understands the kernel command line without\n\
+configuration files. GRUB is needed for some dual-boot setups and for\n\
+compatibility with unusual firmware." \
+        "systemd-boot" \
+        "systemd-boot" "Small, fast, native UEFI" \
+        "grub"         "Familiar, detects other operating systems") || exit 0
+else
+    BOOTLOADER="grub"
+    msg "Boot loader" "BIOS/legacy firmware detected. GRUB will be installed."
+fi
+
+# ── identity ───────────────────────────────────────────────────────────────
+
+HOSTNAME=$(input "Hostname" "Choose a name for this computer." "polarbear") || exit 0
+[[ "$HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] \
+    || fail "Invalid hostname. Use letters, digits and hyphens, starting with a letter or digit."
+
+DEFAULT_TZ=$(timedatectl show -p Timezone --value 2>/dev/null || true)
+[[ -n "$DEFAULT_TZ" && -e "/usr/share/zoneinfo/$DEFAULT_TZ" ]] || DEFAULT_TZ="UTC"
+TIMEZONE=$(input "Timezone" \
+    "Enter a timezone, for example Europe/Berlin, America/New_York or UTC." \
+    "$DEFAULT_TZ") || exit 0
+[[ -e "/usr/share/zoneinfo/$TIMEZONE" ]] \
+    || fail "Unknown timezone: $TIMEZONE"
+
+LOCALE=$(menu "Locale" \
+    "Choose the system language and formatting locale." \
+    "en_US.UTF-8" \
+    "en_US.UTF-8" "English (United States)" \
+    "en_GB.UTF-8" "English (United Kingdom)" \
+    "de_DE.UTF-8" "German" \
+    "fr_FR.UTF-8" "French" \
+    "es_ES.UTF-8" "Spanish" \
+    "it_IT.UTF-8" "Italian" \
+    "pt_BR.UTF-8" "Portuguese (Brazil)" \
+    "nl_NL.UTF-8" "Dutch" \
+    "sv_SE.UTF-8" "Swedish" \
+    "pl_PL.UTF-8" "Polish" \
+    "cs_CZ.UTF-8" "Czech" \
+    "tr_TR.UTF-8" "Turkish" \
+    "ru_RU.UTF-8" "Russian" \
+    "ja_JP.UTF-8" "Japanese" \
+    "ko_KR.UTF-8" "Korean" \
+    "zh_CN.UTF-8" "Chinese (Simplified)" \
+    "zh_TW.UTF-8" "Chinese (Traditional)") || exit 0
+
+KEYMAP=$(input "Keyboard layout" \
+    "Enter a console keymap, for example us, de, fr, uk or dvorak.\n\
+Run 'localectl list-keymaps' in another terminal to see all names." "us") || exit 0
+grep -qx "$KEYMAP" <<<"$(localectl list-keymaps 2>/dev/null)" \
+    || fail "Unknown keymap: $KEYMAP"
+
+USERNAME=$(input "User account" \
+    "Choose a username. It must be lowercase and start with a letter." "polar") || exit 0
+[[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]] \
+    || fail "Invalid username. Use lowercase letters, digits, underscore and hyphen."
+
+FULLNAME=$(input "Full name" "Enter the display name for ${USERNAME}." "Polar Bear User") || exit 0
+[[ -n "$FULLNAME" ]] || FULLNAME="$USERNAME"
+
+while :; do
+    USER_PASS=$(password "User password" \
+        "Choose a password for ${USERNAME}.\n\n\
+It is used for login, sudo and the keyring.") || exit 0
+    [[ ${#USER_PASS} -ge 6 ]] || { msg "Too short" "Use at least 6 characters."; continue; }
+    USER_PASS2=$(password "Repeat password" "Repeat the password for ${USERNAME}.") || exit 0
+    [[ "$USER_PASS" == "$USER_PASS2" ]] && break
+    msg "Passwords differ" "The passwords did not match. Try again."
+done
+
+ROOT_PASS=""
+if yesno "Root password" \
+    "Set a separate root password?\n\n\
+Most people do not need one: ${USERNAME} can use sudo. If you choose No, the\n\
+root account is locked and administration happens through sudo."; then
+    while :; do
+        ROOT_PASS=$(password "Root password" "Choose a password for root.") || exit 0
+        [[ ${#ROOT_PASS} -ge 6 ]] || { msg "Too short" "Use at least 6 characters."; continue; }
+        ROOT_PASS2=$(password "Repeat root password" "Repeat the root password.") || exit 0
+        [[ "$ROOT_PASS" == "$ROOT_PASS2" ]] && break
+        msg "Passwords differ" "The passwords did not match. Try again."
+    done
+fi
+
+# ── summary ────────────────────────────────────────────────────────────────
+
+SUMMARY="Installation plan
+
+  Disk:        ${DISK} (${DISK_SIZE})
+  Firmware:    ${FIRMWARE}
+  Partitioning: GPT, single root partition, 512 MiB EFI system partition
+  Filesystem:  ${FSTYPE}
+  Encryption:  $( (( LUKS )) && echo 'LUKS2 (passphrase required at boot)' || echo 'none' )
+  Boot loader: ${BOOTLOADER}
+  Hostname:    ${HOSTNAME}
+  Timezone:    ${TIMEZONE}
+  Locale:      ${LOCALE}
+  Keymap:      ${KEYMAP}
+  User:        ${FULLNAME} (${USERNAME})
+  Root:        $( [[ -n "$ROOT_PASS" ]] && echo 'separate password' || echo 'locked, use sudo' )
+
+Everything on ${DISK} will be deleted. This is the last chance to cancel."
+
+yesno "Begin installation?" "$SUMMARY" || exit 0
+
+# ── execution ──────────────────────────────────────────────────────────────
+
+set -Eeuo pipefail
+
+say "Installation confirmed"
+say "Disk: $DISK  firmware: $FIRMWARE  fs: $FSTYPE  luks: $LUKS  boot: $BOOTLOADER"
+
+msg "Installing" "The installer is now writing to ${DISK}.\n\n\
+This takes 10–30 minutes depending on the disk and network. Do not power off.\n\
+Progress is written to ${LOG}."
+
+run umount -R "$MOUNT" || true
+run swapoff -a || true
+
+# Partition naming: /dev/nvme0n1 → /dev/nvme0n1p1, /dev/sda → /dev/sda1.
+part() {
+    case "$1" in
+        *[0-9]) printf '%sp%s\n' "$1" "$2" ;;
+        *)      printf '%s%s\n' "$1" "$2" ;;
+    esac
+}
+
+say "Partitioning $DISK"
+wipefs -af "$DISK" >>"$LOG" 2>&1 || true
+sgdisk --zap-all "$DISK" >>"$LOG" 2>&1
+if (( UEFI )); then
+    sgdisk -n "1:0:+512M" -t "1:ef00" -c "1:POLARBOOT" \
+           -n "2:0:0"      -t "2:8300" -c "2:POLARROOT" "$DISK" >>"$LOG" 2>&1
+else
+    sgdisk -n "1:0:+2M"  -t "1:ef02" -c "1:POLARBIOS" \
+           -n "2:0:0"    -t "2:8300" -c "2:POLARROOT" "$DISK" >>"$LOG" 2>&1
+fi
+partprobe "$DISK" >>"$LOG" 2>&1 || true
+udevadm settle
+
+BOOT_PART=$(part "$DISK" 1)
+ROOT_PART=$(part "$DISK" 2)
+[[ -b "$ROOT_PART" ]] || fail "Root partition $ROOT_PART was not created."
+
+if (( UEFI )); then
+    run mkfs.fat -F32 -n POLARBOOT "$BOOT_PART"
+fi
+
+ROOT_DEV="$ROOT_PART"
+if (( LUKS )); then
+    say "Creating LUKS container"
+    umask 077
+    printf '%s' "$LUKS_PASS" >/run/polarbear-luks.key
+    run cryptsetup --batch-mode --type luks2 --pbkdf argon2id \
+        luksFormat "$ROOT_PART" /run/polarbear-luks.key
+    run cryptsetup open --key-file /run/polarbear-luks.key "$ROOT_PART" cryptroot
+    shred -u /run/polarbear-luks.key
+    ROOT_DEV="/dev/mapper/cryptroot"
+fi
+
+case "$FSTYPE" in
+    btrfs)
+        run mkfs.btrfs -f -L POLARROOT "$ROOT_DEV"
+        run mount "$ROOT_DEV" "$MOUNT"
+        run btrfs subvolume create "$MOUNT/@"
+        run btrfs subvolume create "$MOUNT/@home"
+        run btrfs subvolume create "$MOUNT/@snapshots"
+        run btrfs subvolume create "$MOUNT/@log"
+        run umount "$MOUNT"
+        run mount -o compress=zstd:3,noatime,subvol=@ "$ROOT_DEV" "$MOUNT"
+        run mkdir -p "$MOUNT/home" "$MOUNT/.snapshots" "$MOUNT/var/log" "$MOUNT/boot"
+        run mount -o compress=zstd:3,noatime,subvol=@home "$ROOT_DEV" "$MOUNT/home"
+        run mount -o compress=zstd:3,noatime,subvol=@snapshots "$ROOT_DEV" "$MOUNT/.snapshots"
+        run mount -o compress=zstd:3,noatime,subvol=@log "$ROOT_DEV" "$MOUNT/var/log"
+        ;;
+    ext4)
+        run mkfs.ext4 -F -L POLARROOT "$ROOT_DEV"
+        run mount "$ROOT_DEV" "$MOUNT"
+        run mkdir -p "$MOUNT/boot"
+        ;;
+    *)
+        fail "Unknown filesystem: $FSTYPE"
+        ;;
+esac
+
+if (( UEFI )); then
+    run mount "$BOOT_PART" "$MOUNT/boot"
+fi
+
+say "Installing packages"
+mapfile -t PACKAGES < <(grep -vE '^\s*(#|$)' "$PACKAGE_FILE")
+(( ${#PACKAGES[@]} > 0 )) || fail "Package list is empty."
+
+# Make sure the live pacman knows about every repository, including the local
+# Polar Bear repo that ships on the ISO.
+pacman -Sy --noconfirm >>"$LOG" 2>&1 \
+    || say "pacman -Sy failed; continuing with the existing databases"
+
+pacstrap "$MOUNT" "${PACKAGES[@]}" >>"$LOG" 2>&1 \
+    || fail "Package installation failed. See ${LOG}."
+
+say "Generating fstab"
+genfstab -U "$MOUNT" >>"$MOUNT/etc/fstab"
+
+# The installed system keeps a copy of the local repository so the Polar Bear
+# packages remain available offline.
+say "Copying local package repository"
+install -d -m755 "$MOUNT$TARGET_REPO"
+if [[ -d "$REPO_DIR" ]]; then
+    cp -a "$REPO_DIR/." "$MOUNT$TARGET_REPO/" >>"$LOG" 2>&1
+fi
+
+if ! grep -q '^\[polarbear\]' "$MOUNT/etc/pacman.conf"; then
+    cat >>"$MOUNT/etc/pacman.conf" <<'EOF'
+
+[polarbear]
+SigLevel = Optional TrustAll
+Server = file:///var/cache/polarbear/repo/$arch
+EOF
+fi
+
+# Enable multilib for users who need 32-bit software. Nothing is installed from
+# it by default, but enabling it saves a confusing edit later.
+sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' "$MOUNT/etc/pacman.conf" || true
+
+ROOT_PARTUUID=$(blkid -s PARTUUID -o value "$ROOT_PART")
+[[ -n "$ROOT_PARTUUID" ]] || fail "Could not read the root partition UUID."
+UCODE="intel-ucode"
+grep -qi 'GenuineIntel' /proc/cpuinfo || UCODE="amd-ucode"
+
+say "Writing the post-install script"
+cat >"$MOUNT/root/polarbear-post.sh" <<'POST'
+#!/bin/bash
+set -Eeuo pipefail
+
+ln -sf "/usr/share/zoneinfo/${PB_TZ}" /etc/localtime
+hwclock --systohc || true
+
+sed -i "s/^#\\(${PB_LOCALE}\\)/\\1/" /etc/locale.gen
+locale-gen
+printf 'LANG=%s\n' "${PB_LOCALE}" >/etc/locale.conf
+printf 'KEYMAP=%s\n' "${PB_KEYMAP}" >/etc/vconsole.conf
+
+printf '%s\n' "${PB_HOSTNAME}" >/etc/hostname
+cat >/etc/hosts <<EOF
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   ${PB_HOSTNAME}.localdomain ${PB_HOSTNAME}
+EOF
+
+useradd -m -G wheel,audio,video,storage,optical,uucp,input,power \
+    -s /bin/bash -c "${PB_FULLNAME}" "${PB_USER}"
+printf '%s:%s\n' "${PB_USER}" "${PB_USER_PASS}" | chpasswd
+if [[ -n "${PB_ROOT_PASS}" ]]; then
+    printf 'root:%s\n' "${PB_ROOT_PASS}" | chpasswd
+else
+    passwd -l root >/dev/null
+fi
+
+install -d -m755 /etc/sudoers.d
+printf '%%wheel ALL=(ALL:ALL) ALL\n' >/etc/sudoers.d/10-wheel
+chmod 440 /etc/sudoers.d/10-wheel
+
+# The user gets the Polar Bear face in SDDM and AccountsService.
+if [[ -d /var/lib/AccountsService ]]; then
+    install -d -m755 /var/lib/AccountsService/icons /var/lib/AccountsService/users
+    if [[ -r /usr/share/sddm/themes/polarbear/faces/.face.icon ]]; then
+        install -m644 /usr/share/sddm/themes/polarbear/faces/.face.icon \
+            "/var/lib/AccountsService/icons/${PB_USER}"
+        printf '[User]\nIcon=/var/lib/AccountsService/icons/%s\n' "${PB_USER}" \
+            >"/var/lib/AccountsService/users/${PB_USER}"
+    fi
+fi
+
+# initramfs: Plymouth for a graphical boot, encrypt when LUKS is in use.
+if [[ "${PB_LUKS}" == "1" ]]; then
+    HOOKS_LINE='HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap consolefont block encrypt filesystems fsck)'
+else
+    HOOKS_LINE='HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck)'
+fi
+sed -i "s|^HOOKS=.*|${HOOKS_LINE}|" /etc/mkinitcpio.conf
+
+# Plymouth theme. The package hook normally does this; repeat it explicitly.
+if [[ -x /usr/bin/plymouth-set-default-theme ]]; then
+    plymouth-set-default-theme polarbear >/dev/null 2>&1 || true
+fi
+mkinitcpio -P
+
+CMDLINE="rw quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0"
+if [[ "${PB_FSTYPE}" == "btrfs" ]]; then
+    CMDLINE="${CMDLINE} rootflags=subvol=@"
+fi
+if [[ "${PB_LUKS}" == "1" ]]; then
+    CMDLINE="${CMDLINE} cryptdevice=PARTUUID=${PB_ROOT_PARTUUID}:cryptroot root=/dev/mapper/cryptroot"
+else
+    CMDLINE="${CMDLINE} root=PARTUUID=${PB_ROOT_PARTUUID}"
+fi
+
+if [[ "${PB_BOOTLOADER}" == "systemd-boot" ]]; then
+    bootctl --esp-path=/boot install
+    mkdir -p /boot/loader/entries
+    cat >/boot/loader/loader.conf <<EOF
+default polarbear.conf
+timeout 4
+console-mode max
+editor no
+EOF
+
+    write_entry() {
+        local kernel="$1" title="$2" file="$3"
+        cat >"/boot/loader/entries/${file}" <<EOF
+title   ${title}
+linux   /vmlinuz-${kernel}
+initrd  /initramfs-${kernel}.img
+options ${CMDLINE}
+EOF
+    }
+
+    write_entry "linux" "Polar Bear OS" "polarbear.conf"
+    if [[ -e /boot/vmlinuz-linux-lts ]]; then
+        write_entry "linux-lts" "Polar Bear OS (LTS kernel)" "polarbear-lts.conf"
+    fi
+else
+    # GRUB
+    cat >/etc/default/grub <<EOF
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=4
+GRUB_DISTRIBUTOR="Polar Bear OS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0"
+GRUB_CMDLINE_LINUX="${CMDLINE#rw }"
+GRUB_DISABLE_OS_PROBER=false
+EOF
+
+    if [[ -r /usr/share/polarbear/boot/background.png ]]; then
+        printf 'GRUB_BACKGROUND="/usr/share/polarbear/boot/background.png"\n' >>/etc/default/grub
+    fi
+
+    if [[ "${PB_UEFI}" == "1" ]]; then
+        grub-install --target=x86_64-efi --efi-directory=/boot \
+            --bootloader-id=PolarBear --recheck
+    else
+        grub-install --target=i386-pc --recheck "${PB_DISK}"
+    fi
+    grub-mkconfig -o /boot/grub/grub.cfg
+fi
+
+# Services
+systemctl enable NetworkManager.service
+systemctl enable sddm.service
+systemctl enable bluetooth.service || true
+systemctl enable firewalld.service || true
+systemctl enable fstrim.timer || true
+systemctl enable systemd-timesyncd.service || true
+systemctl enable polarbear-update-check.timer || true
+
+# Plasma's own login manager is installed by plasma-meta but SDDM is the
+# session manager on Polar Bear OS.
+systemctl disable plasmalogin.service >/dev/null 2>&1 || true
+systemctl mask plasmalogin.service >/dev/null 2>&1 || true
+
+# Snapper configuration for btrfs.
+if [[ "${PB_FSTYPE}" == "btrfs" ]] && command -v snapper >/dev/null 2>&1; then
+    if ! snapper list-configs 2>/dev/null | awk 'NR>2 {print $1}' | grep -qx root; then
+        snapper -c root create-config / >/dev/null 2>&1 || true
+        if [[ -f /etc/snapper/configs/root ]]; then
+            sed -i 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="yes"/' /etc/snapper/configs/root || true
+            sed -i 's/^TIMELINE_LIMIT_DAILY=.*/TIMELINE_LIMIT_DAILY="7"/' /etc/snapper/configs/root || true
+            sed -i 's/^TIMELINE_LIMIT_WEEKLY=.*/TIMELINE_LIMIT_WEEKLY="4"/' /etc/snapper/configs/root || true
+        fi
+        systemctl enable snapper-timeline.timer snapper-cleanup.timer >/dev/null 2>&1 || true
+    fi
+fi
+
+# The installed system must not inherit the live session's autologin or
+# passwordless sudo; neither is installed by the Polar Bear packages.
+rm -f /etc/sudoers.d/10-polar /etc/sddm.conf.d/20-live.conf 2>/dev/null || true
+
+# Identity files. The pacman hook also does this; running it here makes the
+# installed system correct even if hooks were skipped.
+/usr/bin/polarbear-os-release || true
+
+printf 'Installed %s on %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${PB_FSTYPE}" \
+    >/etc/polarbear/install-complete 2>/dev/null || true
+POST
+
+chmod 700 "$MOUNT/root/polarbear-post.sh"
+
+say "Entering the target system"
+arch-chroot "$MOUNT" env \
+    PB_TZ="$TIMEZONE" \
+    PB_LOCALE="$LOCALE" \
+    PB_KEYMAP="$KEYMAP" \
+    PB_HOSTNAME="$HOSTNAME" \
+    PB_USER="$USERNAME" \
+    PB_FULLNAME="$FULLNAME" \
+    PB_USER_PASS="$USER_PASS" \
+    PB_ROOT_PASS="$ROOT_PASS" \
+    PB_LUKS="$LUKS" \
+    PB_FSTYPE="$FSTYPE" \
+    PB_BOOTLOADER="$BOOTLOADER" \
+    PB_UEFI="$UEFI" \
+    PB_DISK="$DISK" \
+    PB_ROOT_PARTUUID="$ROOT_PARTUUID" \
+    PB_UCODE="$UCODE" \
+    /bin/bash /root/polarbear-post.sh >>"$LOG" 2>&1 \
+    || fail "Configuring the installed system failed. See ${LOG}."
+
+rm -f "$MOUNT/root/polarbear-post.sh"
+install -d -m755 "$MOUNT/var/log/polarbear"
+cp -f "$LOG" "$MOUNT/var/log/polarbear/install.log" 2>/dev/null || true
+
+say "Installation complete"
+sync
+
+if (( LUKS )); then
+    cryptsetup close cryptroot >>"$LOG" 2>&1 || true
+fi
+umount -R "$MOUNT" >>"$LOG" 2>&1 || true
+
+if yesno "Installation complete" \
+    "Polar Bear OS ${VERSION} (${CODENAME}) is installed.\n\n\
+Remove the installation medium before rebooting.\n\n\
+Reboot now?"; then
+    reboot
+fi
+
+exit 0

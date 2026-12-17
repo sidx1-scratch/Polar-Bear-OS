@@ -1,0 +1,33 @@
+[kdeglobals][KDE]
+widgetStyle=Breeze
+LookAndFeelPackage=org.polarbear.desktop
+SingleClick=false
+AnimationDurationFactor=1.0
+
+[kdeglobals][General]
+ColorScheme=PolarBear
+font=Noto Sans,10,-1,5,50,0,0,0,0,0
+fixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0
+smallFont=Noto Sans,8,-1,5,50,0,0,0,0,0
+toolBarFont=Noto Sans,9,-1,5,50,0,0,0,0,0
+menuFont=Noto Sans,10,-1,5,50,0,0,0,0,0
+
+[kdeglobals][Icons]
+Theme=PolarBear
+
+[plasmarc][Theme]
+name=default
+
+[Wallpaper]
+Image=PolarBear
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+ShowToolTips=false
+
+[ksplashrc][KSplash]
+Theme=org.polarbear.desktop

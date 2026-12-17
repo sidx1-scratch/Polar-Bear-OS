@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Runs once per user, from the system-wide XDG autostart entry.
+# It applies the Polar Bear identity to a fresh Plasma profile and then gets
+# out of the way. Everything is best-effort: a missing helper must never stop
+# a user from reaching their desktop.
+set -u
+
+if [[ ${EUID} -eq 0 ]]; then
+    exit 0
+fi
+
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
+stamp="$config_home/polarbear/first-login-done"
+log_dir="$state_home/polarbear"
+log="$log_dir/first-login.log"
+
+mkdir -p "$config_home/polarbear" "$log_dir" "$HOME/Pictures/Screenshots" \
+         "$HOME/Documents" "$HOME/Downloads" "$HOME/Music" "$HOME/Videos"
+
+# Keep only the most recent log.
+if [[ -f "$log" ]]; then
+    mv -f "$log" "$log.1"
+fi
+exec >>"$log" 2>&1
+echo "Polar Bear first login — $(date '+%Y-%m-%d %H:%M:%S')"
+
+if [[ -e "$stamp" ]]; then
+    echo "Already applied for this user."
+    exit 0
+fi
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+echo "==> Applying look and feel"
+if have plasma-apply-lookandfeel; then
+    plasma-apply-lookandfeel -a org.polarbear.desktop || true
+fi
+if have plasma-apply-colorscheme; then
+    plasma-apply-colorscheme PolarBear || true
+fi
+if have plasma-apply-wallpaperimage; then
+    plasma-apply-wallpaperimage \
+        /usr/share/wallpapers/PolarBear/contents/images/3840x2160.jpg || true
+fi
+
+echo "==> Writing Plasma defaults"
+if have kwriteconfig6; then
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage org.polarbear.desktop
+    kwriteconfig6 --file kdeglobals --group KDE --key SingleClick false
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme PolarBear
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme PolarBear
+    kwriteconfig6 --file kdeglobals --group General --key font 'Noto Sans,10,-1,5,50,0,0,0,0,0'
+    kwriteconfig6 --file kdeglobals --group General --key fixed 'JetBrains Mono,10,-1,5,50,0,0,0,0,0'
+
+    kwriteconfig6 --file kwinrc --group Desktops --key Number 4
+    kwriteconfig6 --file kwinrc --group Desktops --key Rows 1
+    kwriteconfig6 --file kwinrc --group Windows --key FocusPolicy Click
+    kwriteconfig6 --file kwinrc --group Windows --key BorderlessMaximizedWindows true
+
+    kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock true
+    kwriteconfig6 --file kscreenlockerrc --group Daemon --key Timeout 900
+
+    kwriteconfig6 --file kwalletrc --group Wallet --key Enabled true
+    kwriteconfig6 --file klipperrc --group General --key MaxClipItems 50
+    kwriteconfig6 --file ksmserverrc --group General --key loginMode emptySession
+    kwriteconfig6 --file plasma-localerc --group Formats --key LANG en_US.UTF-8
+    kwriteconfig6 --file baloofilerc --group General --key 'only basic indexing' true
+
+    for plugin in krunner_calculator krunner_unitconverter krunner_spellcheck \
+                  krunner_bookmarksrunner krunner_services krunner_sessions \
+                  krunner_powerdevil krunner_windows krunner_recentdocuments; do
+        kwriteconfig6 --file krunnerrc --group Plugins --key "${plugin}Enabled" true
+    done
+fi
+
+echo "==> Creating user directories"
+if have xdg-user-dirs-update; then
+    xdg-user-dirs-update || true
+fi
+
+echo "==> Adding Flathub for the current user"
+if have flatpak; then
+    flatpak remote-add --user --if-not-exists flathub \
+        https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+fi
+
+echo "==> Refreshing caches"
+if have kbuildsycoca6; then
+    kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+fi
+if have update-desktop-database; then
+    update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
+fi
+
+touch "$stamp"
+echo "Done."
+
+# Show the welcome window once per user, after the shell has settled.
+if have polarbear-ui; then
+    (
+        sleep 2
+        polarbear-ui -m welcome >/dev/null 2>&1
+    ) &
+fi

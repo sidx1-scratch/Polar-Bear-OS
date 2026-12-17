@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Polar Bear Doctor
+GenericName=System Health
+Comment=Check services, storage, network and boot
+Exec=konsole -e polarbear-doctor
+Icon=polarbear
+Terminal=false
+Categories=System;Utility;
+Keywords=doctor;health;check;repair;
+StartupNotify=false

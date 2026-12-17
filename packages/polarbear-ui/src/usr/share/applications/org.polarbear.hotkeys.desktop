@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Polar Bear OS
+Comment=Global shortcuts for the Polar Bear desktop
+Exec=polarbear-hotkeys
+Icon=polarbear
+Terminal=false
+NoDisplay=true
+X-KDE-GlobalAccel-Component=polarbear

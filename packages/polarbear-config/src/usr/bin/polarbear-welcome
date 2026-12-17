@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Open the welcome window. Kept as a separate command so desktop files,
+# autostart entries and documentation all have one obvious entry point.
+set -u
+exec polarbear-ui -m "${1:-welcome}"

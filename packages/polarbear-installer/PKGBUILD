@@ -1,0 +1,10 @@
+pkgname=polarbear-installer
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Polar Bear OS system installer"
+arch=('any')
+license=('GPL-3.0-or-later')
+
+package() {
+  cp -a "$startdir/src/." "$pkgdir/"
+}

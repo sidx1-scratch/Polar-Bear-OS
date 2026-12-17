@@ -1,0 +1,83 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "source": "/usr/share/polarbear/branding/logo.png",
+    "type": "kitty",
+    "width": 28,
+    "height": 15,
+    "padding": {
+      "top": 2,
+      "left": 2
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "38;2;143;194;255"
+    }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "key": "",
+      "format": "{#38;2;244;248;255}{user}{#}@{#38;2;143;194;255}{host}{#}"
+    },
+    {
+      "type": "os",
+      "key": "OS",
+      "format": "{pretty-name}"
+    },
+    {
+      "type": "kernel",
+      "key": "Kernel"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime"
+    },
+    {
+      "type": "packages",
+      "key": "Packages"
+    },
+    {
+      "type": "shell",
+      "key": "Shell"
+    },
+    {
+      "type": "wm",
+      "key": "Compositor"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU",
+      "temp": false
+    },
+    {
+      "type": "gpu",
+      "key": "GPU",
+      "driver": false
+    },
+    {
+      "type": "memory",
+      "key": "Memory"
+    },
+    {
+      "type": "disk",
+      "key": "Disk",
+      "folders": "/"
+    },
+    {
+      "type": "localip",
+      "key": "Local IP",
+      "compact": true
+    },
+    {
+      "type": "break"
+    },
+    {
+      "type": "colors",
+      "symbol": "circle",
+      "padding": 2
+    }
+  ]
+}

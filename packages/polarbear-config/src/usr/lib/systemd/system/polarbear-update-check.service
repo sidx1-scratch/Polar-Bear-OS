@@ -1,0 +1,12 @@
+[Unit]
+Description=Polar Bear OS package update check
+Documentation=man:polarbear(1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/polarbear-update-check
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=10min

@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "hello@polarbear.os",
+                "Name": "Polar Bear OS"
+            }
+        ],
+        "Description": "A calm, keyboard-first Plasma desktop in deep polar blue.",
+        "Id": "org.polarbear.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Polar Bear",
+        "Version": "1.0",
+        "Website": "https://polarbear.os"
+    }
+}

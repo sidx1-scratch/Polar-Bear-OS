@@ -1,0 +1,215 @@
+# Polar Bear OS Plymouth theme
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A deliberately small script: one photograph, one watermark, one progress
+# line, and a password dialog that matches the rest of the system. Plymouth's
+# script language is evaluated at boot, so keep this file boring and explicit.
+
+status = "normal";
+pulse = 0;
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+# ---- background ----------------------------------------------------------
+
+background_image = Image("background.png");
+background_image = background_image.Scale(screen_width, screen_height);
+background_sprite = Sprite(background_image);
+background_sprite.SetPosition(0, 0, -1000);
+
+# ---- identity ------------------------------------------------------------
+
+watermark_image = Image("watermark.png");
+watermark_image = watermark_image.Scale(560, 287);
+watermark_sprite = Sprite(watermark_image);
+watermark_sprite.SetPosition(
+  Math.Int((screen_width - 560) / 2),
+  Math.Int(screen_height * 0.22),
+  0);
+watermark_sprite.SetOpacity(0.96);
+
+# ---- progress ------------------------------------------------------------
+
+bar_width = 720;
+bar_height = Image("bar-bg.png").GetHeight();
+bar_x = Math.Int((screen_width - bar_width) / 2);
+bar_y = Math.Int(screen_height * 0.80);
+
+bar_bg_sprite = Sprite(Image("bar-bg.png"));
+bar_bg_sprite.SetPosition(bar_x, bar_y, 0);
+
+bar_fill_source = Image("bar-fill.png");
+bar_fill_sprite = Sprite();
+bar_fill_sprite.SetPosition(bar_x, bar_y, 1);
+bar_fill_sprite.SetImage(bar_fill_source.Scale(1, bar_height));
+
+status_sprite = Sprite();
+status_sprite.SetPosition(
+  Math.Int(screen_width / 2),
+  bar_y + 22,
+  1);
+
+fun set_status(text)
+  {
+    status_image = Image.Text(text, 0.56, 0.69, 0.82, 0.92);
+    status_sprite.SetImage(status_image);
+    status_sprite.SetPosition(
+      Math.Int((screen_width - status_image.GetWidth()) / 2),
+      bar_y + 22,
+      1);
+  }
+
+set_status("Starting Polar Bear OS");
+
+fun progress_callback(duration, progress)
+  {
+    if (progress < 0) progress = 0;
+    if (progress > 1) progress = 1;
+
+    progress_width = Math.Int(bar_width * progress);
+    if (progress_width < 1) progress_width = 1;
+    if (progress_width > bar_width) progress_width = bar_width;
+
+    bar_fill_sprite.SetImage(bar_fill_source.Scale(progress_width, bar_height));
+  }
+
+# ---- refresh -------------------------------------------------------------
+
+fun refresh_callback()
+  {
+    if (status == "normal")
+      {
+        pulse = pulse + 0.025;
+        opacity = 0.90 + Math.Sin(pulse) * 0.06;
+        watermark_sprite.SetOpacity(opacity);
+      }
+  }
+
+# ---- password dialog -----------------------------------------------------
+
+dialog_visible = 0;
+
+fun dialog_setup()
+  {
+    box_image = Image("box.png");
+    lock_image = Image("lock.png");
+    entry_image = Image("entry.png");
+    bullet_image = Image("bullet.png");
+
+    box_sprite = Sprite(box_image);
+    box_x = Math.Int((screen_width - box_image.GetWidth()) / 2);
+    box_y = Math.Int(screen_height * 0.56);
+    box_sprite.SetPosition(box_x, box_y, 1000);
+
+    gap = 10;
+    inner_width = lock_image.GetWidth() + gap + entry_image.GetWidth();
+    lock_x = box_x + Math.Int((box_image.GetWidth() - inner_width) / 2);
+    entry_x = lock_x + lock_image.GetWidth() + gap;
+    row_y = box_y + Math.Int((box_image.GetHeight() - entry_image.GetHeight()) / 2);
+
+    lock_sprite = Sprite(lock_image);
+    lock_sprite.SetPosition(lock_x, row_y, 1001);
+
+    entry_sprite = Sprite(entry_image);
+    entry_sprite.SetPosition(entry_x, row_y, 1001);
+
+    prompt_sprite = Sprite();
+    prompt_sprite.SetPosition(0, 0, 1001);
+  }
+
+fun dialog_opacity(value)
+  {
+    if (dialog_visible == 0) return;
+
+    box_sprite.SetOpacity(value);
+    lock_sprite.SetOpacity(value);
+    entry_sprite.SetOpacity(value);
+    prompt_sprite.SetOpacity(value);
+
+    for (index = 0; bullets && bullets[index]; index++)
+      bullets[index].SetOpacity(value);
+  }
+
+fun display_normal_callback()
+  {
+    status = "normal";
+    set_status("Starting Polar Bear OS");
+    if (dialog_visible == 1)
+      dialog_opacity(0);
+  }
+
+fun display_password_callback(prompt, bullets_requested)
+  {
+    status = "password";
+
+    if (dialog_visible == 0)
+      {
+        dialog_setup();
+        dialog_visible = 1;
+      }
+
+    dialog_opacity(1);
+
+    prompt_image = Image.Text(prompt, 0.86, 0.92, 1.0, 0.96);
+    prompt_sprite.SetImage(prompt_image);
+    prompt_sprite.SetPosition(
+      Math.Int((screen_width - prompt_image.GetWidth()) / 2),
+      box_y - 30,
+      1001);
+
+    if (!bullets)
+      bullets = {};
+
+    for (index = 0; bullets[index] || index < bullets_requested; index++)
+      {
+        if (!bullets[index])
+          {
+            bullets[index] = Sprite(bullet_image);
+            bullets[index].SetPosition(
+              entry_x + 12 + index * 14,
+              row_y + Math.Int((entry_image.GetHeight() - 10) / 2),
+              1002);
+          }
+        if (index < bullets_requested)
+          bullets[index].SetOpacity(1);
+        else
+          bullets[index].SetOpacity(0);
+      }
+  }
+
+# ---- messages ------------------------------------------------------------
+
+message_sprite = Sprite();
+message_sprite.SetPosition(0, 0, 10000);
+
+fun display_message_callback(text)
+  {
+    message_image = Image.Text(text, 1.0, 1.0, 1.0, 0.9);
+    message_sprite.SetImage(message_image);
+    message_sprite.SetPosition(
+      Math.Int((screen_width - message_image.GetWidth()) / 2),
+      Math.Int(screen_height * 0.90),
+      10000);
+  }
+
+fun hide_message_callback()
+  {
+    message_sprite.SetOpacity(0);
+  }
+
+fun quit_callback()
+  {
+    watermark_sprite.SetOpacity(1);
+    bar_fill_sprite.SetImage(bar_fill_source.Scale(bar_width, bar_height));
+  }
+
+# ---- registration --------------------------------------------------------
+
+Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetBootProgressFunction(progress_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayMessageFunction(display_message_callback);
+Plymouth.SetHideMessageFunction(hide_message_callback);
+Plymouth.SetQuitFunction(quit_callback);

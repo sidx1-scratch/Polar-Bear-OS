@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Polar Bear OS
+GenericName=Welcome
+Comment=A short introduction to the keyboard-first Polar Bear desktop
+Exec=polarbear-ui -m welcome
+Icon=polarbear
+Terminal=false
+Categories=System;Utility;
+Keywords=tour;first;login;intro;
+StartupNotify=false
+StartupWMClass=polarbear-ui

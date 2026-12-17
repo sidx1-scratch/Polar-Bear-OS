@@ -1,0 +1,37 @@
+# bash completion for polarbear(1)
+_polarbear() {
+    local cur prev words cword
+    _init_completion || return
+
+    local commands="radial launch hub keys shortcuts welcome tour install update doctor snapshot aur repo identity about version help"
+
+    if (( cword == 1 )); then
+        COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
+        return
+    fi
+
+    case "${words[1]}" in
+        snapshot|snap)
+            if (( cword == 2 )); then
+                COMPREPLY=( $(compgen -W "create list delete rollback config status" -- "$cur") )
+            fi
+            ;;
+        update|upgrade)
+            COMPREPLY=( $(compgen -W "--yes --no-firmware" -- "$cur") )
+            ;;
+        aur)
+            COMPREPLY=( $(compgen -c -- "$cur") )
+            ;;
+        repo)
+            if (( cword == 2 )); then
+                COMPREPLY=( $(compgen -W "status add sync path" -- "$cur") )
+            fi
+            ;;
+    esac
+}
+complete -F _polarbear polarbear
+
+# The standalone commands have no arguments worth completing, but accepting
+# their names is useful for shells that complete executables from $PATH.
+complete -W "--help" polarbear-update polarbear-doctor polarbear-snapshot \
+    polarbear-aur polarbear-repo polarbear-identity polarbear-welcome

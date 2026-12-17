@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# One update entry point for the whole system. It updates the Arch packages,
+# Flatpak applications, firmware metadata and (if installed) AUR packages.
+set -Eeuo pipefail
+
+ASSUME_YES=0
+DO_FIRMWARE=1
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes|--noconfirm) ASSUME_YES=1 ;;
+        --no-firmware) DO_FIRMWARE=0 ;;
+        -h|--help)
+            cat <<'EOF'
+Usage: polarbear-update [--yes] [--no-firmware]
+
+  --yes          Do not ask for confirmation
+  --no-firmware  Skip the fwupd firmware check
+
+The command updates:
+  * Arch repositories (pacman -Syu)
+  * Flatpak applications, if Flatpak is installed
+  * AUR packages through paru, if paru is installed
+  * Firmware metadata through fwupd, if available
+EOF
+            exit 0
+            ;;
+    esac
+done
+
+if [[ ${EUID} -ne 0 ]]; then
+    exec sudo --preserve-env=ASSUME_YES "$0" "$@"
+fi
+
+log_dir=/var/log/polarbear
+install -d -m755 "$log_dir"
+log="$log_dir/update.log"
+
+exec > >(tee -a "$log") 2>&1
+echo
+echo "Polar Bear OS update — $(date '+%Y-%m-%d %H:%M:%S')"
+echo "────────────────────────────────────────────────────────────"
+
+pacman_args=(-Syu --needed --color=auto)
+(( ASSUME_YES )) && pacman_args+=(--noconfirm)
+pacman "${pacman_args[@]}"
+
+if command -v flatpak >/dev/null 2>&1; then
+    echo
+    echo "==> Flatpak applications"
+    flatpak update -y || echo "Flatpak update reported a problem; continuing." >&2
+fi
+
+if command -v paru >/dev/null 2>&1; then
+    echo
+    echo "==> AUR packages (paru)"
+    runuser -u "${SUDO_USER:-root}" -- paru -Sua --noconfirm 2>/dev/null \
+        || su - "${SUDO_USER:-root}" -c 'paru -Sua --noconfirm' \
+        || echo "AUR update skipped (no interactive user or paru failed)." >&2
+fi
+
+if (( DO_FIRMWARE )) && command -v fwupdmgr >/dev/null 2>&1; then
+    echo
+    echo "==> Firmware metadata"
+    fwupdmgr refresh --force >/dev/null 2>&1 || true
+    fwupdmgr get-updates || true
+fi
+
+echo
+echo "==> Refreshing update counter"
+/usr/bin/polarbear-update-check || true
+
+echo
+echo "Update finished at $(date '+%H:%M:%S')."
+echo "A reboot is recommended after kernel, firmware or graphics updates."

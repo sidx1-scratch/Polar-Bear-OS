@@ -1,0 +1,10 @@
+pkgname=polarbear-ui
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Polar Bear OS QML desktop hub, radial launcher, and hotkeys"
+arch=('any')
+license=('GPL-3.0-or-later')
+
+package() {
+  cp -a "$startdir/src/." "$pkgdir/"
+}

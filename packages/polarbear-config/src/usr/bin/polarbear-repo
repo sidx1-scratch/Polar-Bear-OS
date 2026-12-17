@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Polar Bear packages are shipped on the ISO so a fresh install does not
+# need a private server. This command keeps that local repository usable and
+# documents how to add new builds to it.
+set -Eeuo pipefail
+
+REPO=/var/cache/polarbear/repo
+ARCH=x86_64
+
+usage() {
+    cat <<EOF
+Usage: polarbear-repo <command> [arguments]
+
+Commands:
+  status             Show the local repo and package count
+  add <files...>     Add built .pkg.tar.zst files to the local repo
+  sync               Refresh pacman's databases
+  path               Print the repository path
+
+The installed system uses:
+  [polarbear]
+  Server = file://${REPO}/\$arch
+
+Packages added here remain available offline and are picked up by
+'pacman -Syu' because the repo is local. Use polarbear-repo add after
+building a new version of any polarbear-* package.
+EOF
+}
+
+as_root() {
+    if [[ ${EUID} -eq 0 ]]; then "$@"; else sudo "$@"; fi
+}
+
+case "${1:-status}" in
+    status)
+        echo "Repository: $REPO/$ARCH"
+        if [[ -d "$REPO/$ARCH" ]]; then
+            echo "Packages: $(find "$REPO/$ARCH" -maxdepth 1 -name '*.pkg.tar.zst' | wc -l)"
+            ls -1 "$REPO/$ARCH"/*.pkg.tar.zst 2>/dev/null | sed 's#.*/#  #' || true
+        else
+            echo "Repository has not been initialised."
+        fi
+        ;;
+    add)
+        shift || true
+        [[ $# -ge 1 ]] || { echo "Usage: polarbear-repo add <files...>" >&2; exit 1; }
+        as_root install -d -m755 "$REPO/$ARCH"
+        for pkg in "$@"; do
+            [[ -f "$pkg" ]] || { echo "Not found: $pkg" >&2; exit 1; }
+            as_root cp -f "$pkg" "$REPO/$ARCH/"
+        done
+        as_root repo-add "$REPO/$ARCH/polarbear.db.tar.zst" "$REPO/$ARCH"/*.pkg.tar.zst
+        echo "Local repo updated. Run: polarbear-repo sync"
+        ;;
+    sync)
+        as_root pacman -Sy
+        ;;
+    path)
+        echo "$REPO/$ARCH"
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        echo "Unknown repo command: $1" >&2
+        usage >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,23 @@
+[Default Applications]
+text/html=firefox.desktop
+application/xhtml+xml=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+x-scheme-handler/about=firefox.desktop
+x-scheme-handler/unknown=firefox.desktop
+inode/directory=dolphin.desktop
+application/x-directory=dolphin.desktop
+text/plain=org.kde.kate.desktop
+application/pdf=org.kde.okular.desktop
+image/png=org.kde.gwenview.desktop
+image/jpeg=org.kde.gwenview.desktop
+image/webp=org.kde.gwenview.desktop
+audio/mpeg=org.kde.elisa.desktop
+video/mp4=vlc.desktop
+application/zip=org.kde.ark.desktop
+application/x-7z-compressed=org.kde.ark.desktop
+application/x-tar=org.kde.ark.desktop
+
+[Added Associations]
+text/plain=org.kde.kate.desktop;org.kde.kwrite.desktop;
+inode/directory=dolphin.desktop;

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Polar Bear first login
+Comment=Apply the Polar Bear desktop identity once per user
+Exec=/usr/bin/polarbear-first-login
+Icon=polarbear
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-after=plasma-workspace
+X-KDE-autostart-phase=2

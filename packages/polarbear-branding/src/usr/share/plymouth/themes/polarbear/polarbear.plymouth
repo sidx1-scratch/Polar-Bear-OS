@@ -1,0 +1,9 @@
+[Plymouth Theme]
+Name=Polar Bear
+Description=A quiet polar bear, deep blue ice, and a thin line of progress.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/polarbear
+ScriptFile=/usr/share/plymouth/themes/polarbear/polarbear.script
+ConsoleLogBackgroundColor=0x00000000

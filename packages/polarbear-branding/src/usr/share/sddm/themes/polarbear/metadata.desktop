@@ -1,0 +1,15 @@
+[SddmGreeterTheme]
+Name=Polar Bear
+Description=Polar Bear OS login screen. Dark ice, a quiet bear, and a single field for your password.
+Author=Polar Bear OS
+Copyright=(c) 2026 Polar Bear OS
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0
+Website=https://polarbear.os
+Screenshot=preview.png
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=polarbear
+Theme-API=2.0
+QtVersion=6

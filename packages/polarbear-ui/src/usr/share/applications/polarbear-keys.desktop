@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Keyboard Shortcuts
+GenericName=Shortcut Cheatsheet
+Comment=Every Polar Bear shortcut, searchable from the keyboard
+Exec=polarbear-ui -m keys
+Icon=polarbear
+Terminal=false
+Categories=System;Utility;
+Keywords=keyboard;shortcuts;keys;help;
+StartupNotify=false
+StartupWMClass=polarbear-ui

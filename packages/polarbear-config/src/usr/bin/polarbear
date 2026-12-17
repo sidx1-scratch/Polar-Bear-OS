@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# polarbear — the front door to Polar Bear OS.
+set -u
+
+VERSION="1.0.0"
+CODENAME="Aurora"
+
+usage() {
+    cat <<EOF
+Polar Bear OS ${VERSION} (${CODENAME})
+
+Usage: polarbear <command> [arguments]
+
+Commands:
+  radial, launch     Open the radial application launcher
+  hub                Open the Polar Hub (health, updates, actions)
+  keys, shortcuts    Show the keyboard shortcut cheatsheet
+  welcome, tour      Open the welcome window
+  install            Start the guided installer (needs root)
+  update             Update pacman, Flatpak and AUR packages
+  doctor             Run a friendly system health check
+  snapshot           Create, list, delete or roll back snapshots
+  aur                Install paru, or run it with the given arguments
+  repo               Inspect or rebuild the local Polar Bear package repo
+  identity, about    Print system identity and hardware summary
+  version            Print the version
+
+Examples:
+  polarbear radial
+  polarbear update --yes
+  polarbear snapshot create "before upgrade"
+  polarbear doctor
+
+Every command also has a standalone executable: polarbear-update,
+polarbear-doctor, polarbear-snapshot, polarbear-aur, polarbear-identity.
+EOF
+}
+
+case "${1:-help}" in
+    help|-h|--help) usage ;;
+    radial|launch) shift; exec polarbear-ui -m radial "$@" ;;
+    hub) shift; exec polarbear-ui -m hub "$@" ;;
+    keys|shortcuts|cheatsheet) shift; exec polarbear-ui -m keys "$@" ;;
+    welcome|tour) shift; exec polarbear-ui -m welcome "$@" ;;
+    install) shift; exec sudo polarbear-install "$@" ;;
+    update|upgrade) shift; exec polarbear-update "$@" ;;
+    doctor|health) shift; exec polarbear-doctor "$@" ;;
+    snapshot|snap) shift; exec polarbear-snapshot "$@" ;;
+    aur) shift; exec polarbear-aur "$@" ;;
+    repo) shift; exec polarbear-repo "$@" ;;
+    identity|about) shift; exec polarbear-identity "$@" ;;
+    version|-V|--version) echo "Polar Bear OS ${VERSION} (${CODENAME})" ;;
+    *)
+        echo "polarbear: unknown command '${1}'" >&2
+        echo "Run 'polarbear help' for the list of commands." >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Writes a small cache file that the Polar Hub and shell can read without
+# running a network query. Designed to be safe to run from a systemd timer.
+set -u
+
+cache_dir=/var/cache/polarbear
+count_file="$cache_dir/updates.count"
+list_file="$cache_dir/updates.list"
+
+mkdir -p "$cache_dir"
+
+if command -v checkupdates >/dev/null 2>&1; then
+    updates=$(checkupdates 2>/dev/null || true)
+else
+    # Fallback for minimal systems: do not refresh the database, just compare.
+    updates=$(pacman -Qu 2>/dev/null || true)
+fi
+
+count=$(printf '%s\n' "$updates" | sed '/^$/d' | wc -l)
+
+printf '%s\n' "$count" >"$count_file"
+printf '%s\n' "$updates" >"$list_file"
+chmod 644 "$count_file" "$list_file" 2>/dev/null || true
+
+# Keep a compact audit trail without growing forever.
+if [[ -f /var/log/polarbear/update-check.log ]]; then
+    tail -n 200 /var/log/polarbear/update-check.log > /var/log/polarbear/update-check.log.tmp 2>/dev/null || true
+    mv -f /var/log/polarbear/update-check.log.tmp /var/log/polarbear/update-check.log 2>/dev/null || true
+fi
+printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$count" \
+    >> /var/log/polarbear/update-check.log 2>/dev/null || true
+
+printf '%s\n' "$count"

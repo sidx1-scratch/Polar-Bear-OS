@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = polarbear-config
+
+[Action]
+Description = Applying Polar Bear OS identity...
+When = PostTransaction
+Exec = /usr/bin/polarbear-os-release

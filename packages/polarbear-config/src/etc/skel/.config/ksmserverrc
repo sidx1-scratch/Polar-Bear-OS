@@ -1,0 +1,7 @@
+[General]
+loginMode=emptySession
+confirmLogout=true
+offerShutdown=true
+
+[Shutdown]
+ConfirmLogout=true

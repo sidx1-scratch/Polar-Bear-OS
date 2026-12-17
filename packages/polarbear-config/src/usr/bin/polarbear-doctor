@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A calm, readable health check. Nothing here changes the system.
+set -u
+
+if [[ -t 1 ]]; then
+    B=$'\033[1m'
+    DIM=$'\033[2m'
+    R=$'\033[0m'
+    BLUE=$'\033[38;2;143;194;255m'
+    GREEN=$'\033[38;2;110;225;160m'
+    YELLOW=$'\033[38;2;255;196;110m'
+    RED=$'\033[38;2;255;110;120m'
+else
+    B='' DIM='' R='' BLUE='' GREEN='' YELLOW='' RED=''
+fi
+
+FAILED=0
+WARNINGS=0
+
+section() { printf '\n%s%s%s\n' "$B$BLUE" "$*" "$R"; }
+ok()      { printf '  %s✓%s %s\n' "$GREEN" "$R" "$*"; }
+warn()    { printf '  %s!%s %s\n' "$YELLOW" "$R" "$*"; WARNINGS=$((WARNINGS + 1)); }
+fail()    { printf '  %s✗%s %s\n' "$RED" "$R" "$*"; FAILED=1; }
+note()    { printf '  %s·%s %s\n' "$DIM" "$R" "$*"; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+printf '%s\n' "Polar Bear OS doctor"
+printf '%s\n' "────────────────────────────────────────────────────────────"
+
+section "Identity"
+if [[ -r /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    source /etc/os-release
+    ok "${PRETTY_NAME:-Polar Bear OS}"
+else
+    warn "Cannot read /etc/os-release"
+fi
+ok "Kernel $(uname -r) on $(uname -m)"
+note "Hostname: $(hostnamectl --static 2>/dev/null || cat /etc/hostname)"
+note "Uptime: $(uptime -p 2>/dev/null || uptime)"
+
+section "Services"
+failed_units=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}')
+if [[ -n "$failed_units" ]]; then
+    fail "Failed systemd units:"
+    printf '     %s\n' $failed_units
+else
+    ok "No failed systemd units"
+fi
+
+for unit in NetworkManager sddm; do
+    if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+        ok "$unit is enabled"
+    else
+        warn "$unit is not enabled"
+    fi
+done
+
+if systemctl is-active --quiet bluetooth 2>/dev/null; then
+    ok "Bluetooth is active"
+else
+    note "Bluetooth is inactive (normal on machines without a radio)"
+fi
+
+section "Network and time"
+if getent hosts archlinux.org >/dev/null 2>&1; then
+    ok "DNS resolution works"
+else
+    warn "DNS resolution failed — check NetworkManager or your connection"
+fi
+if ping -c 1 -W 2 archlinux.org >/dev/null 2>&1; then
+    ok "Internet reachable"
+else
+    warn "ICMP ping failed — a captive portal or firewall may be blocking it"
+fi
+if timedatectl show -p NTPSynchronized --value 2>/dev/null | grep -q yes; then
+    ok "Clock is NTP-synchronised"
+else
+    warn "Clock is not NTP-synchronised"
+fi
+
+section "Storage"
+root_fs=$(findmnt -no FSTYPE / 2>/dev/null || echo unknown)
+root_used=$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')
+root_free=$(df -h / | awk 'NR==2 {print $4}')
+note "Root filesystem: $root_fs, ${root_used}% used, ${root_free} free"
+if [[ ${root_used:-0} -ge 90 ]]; then
+    fail "Root filesystem is almost full (${root_used}%)"
+elif [[ ${root_used:-0} -ge 80 ]]; then
+    warn "Root filesystem is getting full (${root_used}%)"
+else
+    ok "Root filesystem has room"
+fi
+
+if [[ "$root_fs" == btrfs ]] && have btrfs; then
+    if btrfs device stats / 2>/dev/null | grep -qE '[1-9][0-9]*$'; then
+        warn "btrfs reports device errors — run: sudo btrfs device stats /"
+    else
+        ok "btrfs device counters are clean"
+    fi
+    if have snapper; then
+        if snapper list-configs 2>/dev/null | grep -q '^root'; then
+            ok "Snapper root configuration present"
+        else
+            warn "Snapper is installed but has no root configuration"
+        fi
+    else
+        note "Snapper is not installed"
+    fi
+fi
+
+if have smartctl; then
+    disk=$(lsblk -ndo PKNAME "$(findmnt -no SOURCE / 2>/dev/null)" 2>/dev/null | head -1)
+    if [[ -n "$disk" ]] && smartctl -H "/dev/$disk" 2>/dev/null | grep -qi 'PASSED\|OK'; then
+        ok "SMART health looks good on /dev/$disk"
+    else
+        note "SMART health could not be read (permissions or virtual disk)"
+    fi
+fi
+
+section "Boot"
+if [[ -d /sys/firmware/efi ]]; then
+    ok "UEFI firmware detected"
+    if have bootctl && bootctl is-installed >/dev/null 2>&1; then
+        ok "systemd-boot is installed"
+        if bootctl status 2>/dev/null | grep -qi 'Secure Boot:.*enabled'; then
+            ok "Secure Boot is enabled"
+        fi
+    elif [[ -f /boot/grub/grub.cfg ]]; then
+        ok "GRUB configuration found"
+    else
+        warn "No systemd-boot or GRUB installation detected in /boot"
+    fi
+else
+    ok "BIOS/legacy firmware detected"
+    if [[ -f /boot/grub/grub.cfg ]]; then
+        ok "GRUB configuration found"
+    else
+        warn "No GRUB configuration found in /boot"
+    fi
+fi
+
+section "Packages and updates"
+if have pacman; then
+    ok "$(pacman -Qqe | wc -l) explicitly installed packages"
+    if pacman -Dk --quiet >/dev/null 2>&1; then
+        ok "Pacman database check passed"
+    else
+        warn "Pacman database check reported a problem"
+    fi
+fi
+if have checkupdates; then
+    updates=$(checkupdates 2>/dev/null | wc -l)
+    if (( updates > 0 )); then
+        note "$updates package update(s) waiting — run: polarbear update"
+    else
+        ok "System is up to date"
+    fi
+fi
+if have flatpak; then
+    flatpak_updates=$(flatpak remote-ls --updates 2>/dev/null | wc -l)
+    if (( flatpak_updates > 0 )); then
+        note "$flatpak_updates Flatpak update(s) waiting"
+    fi
+fi
+
+section "Security"
+if have firewall-cmd; then
+    if firewall-cmd --state >/dev/null 2>&1; then
+        ok "firewalld is running"
+    else
+        warn "firewalld is installed but not running"
+    fi
+fi
+if [[ -e /etc/sudoers.d/10-polar ]]; then
+    note "Live-session passwordless sudo is present (expected on the ISO)"
+fi
+
+section "Session"
+note "Session type: ${XDG_SESSION_TYPE:-unknown}"
+note "Desktop: ${XDG_CURRENT_DESKTOP:-unknown}"
+note "Compositor: ${XDG_SESSION_DESKTOP:-unknown}"
+
+printf '\n────────────────────────────────────────────────────────────\n'
+if (( FAILED )); then
+    printf '%sDoctor found problems that need attention.%s\n' "$RED" "$R"
+    exit 1
+elif (( WARNINGS )); then
+    printf '%sDoctor finished with %d warning(s).%s\n' "$YELLOW" "$WARNINGS" "$R"
+else
+    printf '%sDoctor found no problems. Stay warm.%s\n' "$GREEN" "$R"
+fi

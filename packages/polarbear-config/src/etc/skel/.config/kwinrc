@@ -1,0 +1,49 @@
+[Desktops]
+Number=4
+Rows=1
+Id_1=8b0a4a4a-1111-4111-8111-000000000001,Desktop 1
+Id_2=8b0a4a4a-1111-4111-8111-000000000002,Desktop 2
+Id_3=8b0a4a4a-1111-4111-8111-000000000003,Desktop 3
+Id_4=8b0a4a4a-1111-4111-8111-000000000004,Desktop 4
+
+[Windows]
+FocusPolicy=Click
+BorderlessMaximizedWindows=true
+Placement=Centered
+AutoRaise=false
+FocusStealingPreventionLevel=1
+
+[Effect-Blur]
+BlurStrength=5
+NoiseStrength=2
+
+[Effect-Kwin4]
+AnimationSpeed=3
+
+[Plugins]
+blurEnabled=true
+contrastEnabled=true
+kwin4_effect_dialogparentEnabled=true
+kwin4_effect_fadingpopupsEnabled=true
+kwin4_effect_loginEnabled=true
+kwin4_effect_logoutEnabled=true
+kwin4_effect_morphEnabled=true
+kwin4_effect_scaleEnabled=true
+kwin4_effect_squashEnabled=true
+slideEnabled=true
+wobblywindowsEnabled=false
+zoomEnabled=true
+
+[TabBox]
+LayoutName=thumbnail_grid
+
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+ShowToolTips=false
+ButtonsOnLeft=
+ButtonsOnRight=MS
+BorderSize=Normal
+
+[Xwayland]
+Enabled=true

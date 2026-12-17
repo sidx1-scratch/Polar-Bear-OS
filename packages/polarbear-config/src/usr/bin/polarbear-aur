@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A small, explicit AUR bridge. Polar Bear OS does not hide AUR packages
+# behind a graphical store; it gives you paru and tells you what it is doing.
+set -Eeuo pipefail
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+if have paru; then
+    exec paru "$@"
+fi
+
+cat <<'EOF'
+paru is not installed yet.
+
+paru is an AUR helper. AUR packages are user-submitted build recipes and are
+not reviewed by Arch or by Polar Bear OS. Read the PKGBUILD before installing
+anything from the AUR.
+
+This will clone paru from the AUR and build it with makepkg.
+EOF
+
+read -r -p "Install paru now? [y/N] " answer
+[[ "$answer" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
+
+have git || { echo "git is required. Install it with: sudo pacman -S git" >&2; exit 1; }
+have makepkg || { echo "makepkg is required. Install base-devel." >&2; exit 1; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git clone --depth 1 https://aur.archlinux.org/paru.git "$tmp/paru"
+(
+    cd "$tmp/paru"
+    makepkg -si --noconfirm
+)
+
+if have paru; then
+    echo
+    echo "paru installed. Run 'paru' or 'polarbear-aur <package>' to use it."
+    if [[ $# -gt 0 ]]; then
+        exec paru "$@"
+    fi
+else
+    echo "paru did not install successfully." >&2
+    exit 1
+fi

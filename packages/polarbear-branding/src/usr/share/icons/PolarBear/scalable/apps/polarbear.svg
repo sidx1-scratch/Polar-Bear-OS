@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Polar Bear OS logo">
+  <title>Polar Bear OS</title>
+  <defs>
+    <radialGradient id="night" cx="50%" cy="34%" r="72%">
+      <stop offset="0%" stop-color="#245aa8"/>
+      <stop offset="46%" stop-color="#0e2a57"/>
+      <stop offset="100%" stop-color="#061224"/>
+    </radialGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="58%" stop-color="#f3f8ff"/>
+      <stop offset="100%" stop-color="#d9e7fb"/>
+    </linearGradient>
+    <linearGradient id="iceShadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#9db8dd" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4da3ff" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#8fc2ff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#4da3ff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <circle cx="256" cy="256" r="248" fill="url(#night)"/>
+  <circle cx="256" cy="256" r="246" fill="none" stroke="#4da3ff" stroke-opacity="0.42" stroke-width="2"/>
+  <circle cx="256" cy="256" r="210" fill="none" stroke="#8fc2ff" stroke-opacity="0.20" stroke-width="1.5"/>
+  <circle cx="256" cy="256" r="172" fill="none" stroke="#8fc2ff" stroke-opacity="0.14" stroke-width="1.5"/>
+  <circle cx="256" cy="256" r="136" fill="none" stroke="#8fc2ff" stroke-opacity="0.10" stroke-width="1.5"/>
+
+  <path d="M86 306 C154 232 214 218 292 248 C356 272 404 270 446 236" fill="none" stroke="url(#aurora)" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <path d="M70 344 C150 288 222 280 306 306 C368 326 414 322 452 296" fill="none" stroke="url(#aurora)" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+
+  <circle cx="128" cy="146" r="2.6" fill="#dce9ff" opacity="0.95"/>
+  <circle cx="392" cy="120" r="1.9" fill="#dce9ff" opacity="0.8"/>
+  <circle cx="420" cy="184" r="2.2" fill="#dce9ff" opacity="0.65"/>
+  <circle cx="100" cy="214" r="1.7" fill="#dce9ff" opacity="0.7"/>
+  <circle cx="358" cy="86" r="1.4" fill="#dce9ff" opacity="0.6"/>
+  <circle cx="168" cy="96" r="1.2" fill="#dce9ff" opacity="0.55"/>
+
+  <g>
+    <ellipse cx="256" cy="438" rx="150" ry="20" fill="#020a16" opacity="0.55" filter="url(#soft)"/>
+
+    <circle cx="170" cy="180" r="56" fill="url(#ice)"/>
+    <circle cx="170" cy="180" r="29" fill="#123b7a" opacity="0.75"/>
+    <circle cx="342" cy="180" r="56" fill="url(#ice)"/>
+    <circle cx="342" cy="180" r="29" fill="#123b7a" opacity="0.75"/>
+
+    <path d="M256 150
+             C318 150 372 198 372 262
+             C372 320 342 358 314 380
+             C296 394 276 400 256 400
+             C236 400 216 394 198 380
+             C170 358 140 320 140 262
+             C140 198 194 150 256 150 Z"
+          fill="url(#ice)"/>
+
+    <ellipse cx="256" cy="330" rx="76" ry="58" fill="#fbfdff"/>
+    <ellipse cx="256" cy="316" rx="76" ry="48" fill="#ffffff" opacity="0.55"/>
+
+    <path d="M256 292
+             C272 292 284 302 284 314
+             C284 328 272 338 256 338
+             C240 338 228 328 228 314
+             C228 302 240 292 256 292 Z"
+          fill="#071426"/>
+
+    <path d="M256 338 L256 354" stroke="#071426" stroke-width="5" stroke-linecap="round"/>
+    <path d="M256 354 C244 370 230 368 222 358" fill="none" stroke="#071426" stroke-width="5" stroke-linecap="round"/>
+    <path d="M256 354 C268 370 282 368 290 358" fill="none" stroke="#071426" stroke-width="5" stroke-linecap="round"/>
+
+    <ellipse cx="211" cy="254" rx="13" ry="15" fill="#071426"/>
+    <ellipse cx="301" cy="254" rx="13" ry="15" fill="#071426"/>
+    <circle cx="207" cy="249" r="4.2" fill="#dce9ff"/>
+    <circle cx="297" cy="249" r="4.2" fill="#dce9ff"/>
+
+    <path d="M182 226 C192 214 208 210 220 214" fill="none" stroke="#9db8dd" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+    <path d="M330 226 C320 214 304 210 292 214" fill="none" stroke="#9db8dd" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+
+    <path d="M170 330 C176 364 204 386 238 394" fill="none" stroke="#dce9ff" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+    <path d="M342 330 C336 364 308 386 274 394" fill="none" stroke="#dce9ff" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Update Polar Bear OS
+GenericName=System Update
+Comment=Update Arch, Flatpak and AUR packages
+Exec=konsole -e sudo polarbear-update
+Icon=polarbear
+Terminal=false
+Categories=System;Utility;
+Keywords=update;upgrade;pacman;
+StartupNotify=false

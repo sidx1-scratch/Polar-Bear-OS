@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Polar Bear Shortcuts
+Comment=Register the global Polar Bear keyboard shortcuts
+Exec=polarbear-hotkeys
+Icon=polarbear
+Terminal=false
+NoDisplay=true
+X-KDE-GlobalAccel-Component=polarbear
+X-KDE-autostart-after=plasma-workspace
+X-KDE-autostart-phase=2

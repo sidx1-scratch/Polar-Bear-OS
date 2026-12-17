@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Radial Launcher
+GenericName=Application Launcher
+Comment=Search and launch applications from a radial keyboard-first overlay
+Exec=polarbear-ui -m radial
+Icon=polarbear
+Terminal=false
+Categories=System;Utility;
+Keywords=launcher;search;radial;
+StartupNotify=false
+StartupWMClass=polarbear-ui

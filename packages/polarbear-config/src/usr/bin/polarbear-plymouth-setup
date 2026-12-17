@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Select the Polar Bear Plymouth theme. Called from a pacman hook so the
+# choice survives plymouth upgrades. The initramfs rebuild is the installer's
+# job (and customize_airootfs.sh for the live ISO).
+set -eu
+
+[ -d /usr/share/plymouth/themes/polarbear ] || exit 0
+
+if [ -x /usr/bin/plymouth-set-default-theme ]; then
+    /usr/bin/plymouth-set-default-theme polarbear >/dev/null 2>&1 && exit 0
+fi
+
+install -d -m755 /etc/plymouth
+cat >/etc/plymouth/plymouthd.conf <<'EOF'
+[Daemon]
+Theme=polarbear
+ShowDelay=0
+DeviceTimeout=8
+EOF
+chmod 644 /etc/plymouth/plymouthd.conf

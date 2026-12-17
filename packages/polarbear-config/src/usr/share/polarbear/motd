@@ -1,0 +1,19 @@
+
+        ▄▄▄▄▄▄▄
+     ▄█████████▄
+    ███▀     ▀███
+   ███  ●   ●  ███
+   ███    ▄    ███
+    ███▄  ▀  ▄███
+      ▀███████▀
+
+  Polar Bear OS 1.0 (Aurora)
+  A calmer way to compute.
+
+  polarbear doctor      check the system
+  polarbear update      update everything
+  polarbear keys        keyboard map
+  polarbear install     guided install (live ISO)
+  polarbear help        all commands
+
+  Documentation: /usr/share/doc/polarbear
