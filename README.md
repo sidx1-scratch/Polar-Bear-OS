@@ -361,6 +361,14 @@ Yes. Docker and Podman both support importing the rootfs archive.
 
 ---
 
+# ⚖️ License
+
+The build files in this repository, including scripts and configuration, are licensed under the GNU General Public License v3.0 (GPLv3).
+
+Bundled Arch Linux packages retain their respective upstream licenses. The SDM Diving photo remains under the photographer's copyright and is not covered by the GPLv3 license for this repository.
+
+---
+
 # 📚 Resources
 
 - **Downloads:** [Internet Archive](https://archive.org/details/polarbearos)
